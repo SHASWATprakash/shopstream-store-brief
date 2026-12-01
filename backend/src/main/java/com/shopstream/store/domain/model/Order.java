@@ -6,7 +6,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
@@ -25,8 +24,7 @@ public class Order {
     @Column(name = "customer_email", nullable = false, length = 254)
     private String customerEmail;
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-    @JoinColumn(name = "order_number", nullable = false)
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderLine> lines = new ArrayList<>();
 
     @Column(nullable = false, precision = 10, scale = 2)
@@ -51,7 +49,8 @@ public class Order {
             Instant createdAt) {
         this.orderNumber = orderNumber;
         this.customerEmail = customerEmail;
-        this.lines = new ArrayList<>(lines);
+        this.lines = new ArrayList<>();
+        lines.forEach(this::addLine);
         this.subtotal = subtotal;
         this.status = status;
         this.createdAt = createdAt;
@@ -79,5 +78,10 @@ public class Order {
 
     public Instant createdAt() {
         return createdAt;
+    }
+
+    private void addLine(OrderLine line) {
+        line.attachTo(this);
+        lines.add(line);
     }
 }

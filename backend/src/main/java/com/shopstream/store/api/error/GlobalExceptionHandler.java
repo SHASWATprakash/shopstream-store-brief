@@ -3,6 +3,7 @@ package com.shopstream.store.api.error;
 import com.shopstream.store.api.dto.ApiErrorResponse;
 import com.shopstream.store.domain.exception.InvalidRequestException;
 import com.shopstream.store.domain.exception.InsufficientStockException;
+import com.shopstream.store.domain.exception.OrderConflictException;
 import com.shopstream.store.domain.exception.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -44,6 +45,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InsufficientStockException.class)
     public ResponseEntity<ApiErrorResponse> handleConflict(
             InsufficientStockException exception,
+            HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(OrderConflictException.class)
+    public ResponseEntity<ApiErrorResponse> handleOrderConflict(
+            OrderConflictException exception,
             HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, exception.getMessage(), request);
     }

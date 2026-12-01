@@ -25,6 +25,8 @@ storefront:
     embedding-api-url: ${EMBEDDING_API_URL:}
     embedding-model: ${EMBEDDING_MODEL:}
     embedding-api-key: ${EMBEDDING_API_KEY:}
+    embedding-dimensions: ${EMBEDDING_DIMENSIONS:0}
+    embedding-timeout-ms: ${EMBEDDING_TIMEOUT_MS:5000}
     llm-provider: ${LLM_PROVIDER:none}
     llm-api-url: ${LLM_API_URL:}
     llm-model: ${LLM_MODEL:}

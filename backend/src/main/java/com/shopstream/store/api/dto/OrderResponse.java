@@ -5,12 +5,17 @@ import java.time.Instant;
 import java.util.List;
 
 public record OrderResponse(
-        String id,
-        String customerId,
+        String orderNumber,
+        String customerEmail,
         String status,
-        BigDecimal total,
+        BigDecimal subtotal,
         Instant createdAt,
-        List<Line> items) {
-    public record Line(String productId, String name, int quantity, BigDecimal unitPrice) {
+        List<Line> lines) {
+    public record Line(
+            String productId,
+            String productName,
+            int quantity,
+            BigDecimal unitPriceSnapshot,
+            BigDecimal lineTotal) {
     }
 }

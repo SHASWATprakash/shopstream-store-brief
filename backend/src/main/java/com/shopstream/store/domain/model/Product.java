@@ -1,5 +1,6 @@
 package com.shopstream.store.domain.model;
 
+import com.shopstream.store.domain.exception.InsufficientStockException;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -117,5 +118,15 @@ public class Product {
 
     public ProductStatus status() {
         return status;
+    }
+
+    public void decrementStock(int quantity) {
+        if (status != ProductStatus.ACTIVE || quantity <= 0 || stockLevel < quantity) {
+            throw new InsufficientStockException("Insufficient stock for product " + id);
+        }
+        stockLevel -= quantity;
+        if (stockLevel == 0) {
+            status = ProductStatus.OUT_OF_STOCK;
+        }
     }
 }

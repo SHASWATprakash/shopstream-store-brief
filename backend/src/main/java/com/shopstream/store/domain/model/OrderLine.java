@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.JoinColumn;
 
 import java.math.BigDecimal;
 
@@ -21,6 +22,13 @@ public class OrderLine {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Product product;
 
+    @Column(name = "product_name_snapshot", nullable = false, length = 160)
+    private String productNameSnapshot;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "order_number", nullable = false)
+    private Order order;
+
     @Column(nullable = false)
     private int quantity;
 
@@ -32,6 +40,7 @@ public class OrderLine {
 
     public OrderLine(Product product, int quantity, BigDecimal unitPriceSnapshot) {
         this.product = product;
+        this.productNameSnapshot = product.name();
         this.quantity = quantity;
         this.unitPriceSnapshot = unitPriceSnapshot;
     }
@@ -46,5 +55,13 @@ public class OrderLine {
 
     public BigDecimal unitPriceSnapshot() {
         return unitPriceSnapshot;
+    }
+
+    public String productNameSnapshot() {
+        return productNameSnapshot;
+    }
+
+    void attachTo(Order order) {
+        this.order = order;
     }
 }

@@ -39,6 +39,11 @@ The API base path is `/api`. Product catalog, semantic search, related items,
 orders, and assistant routes are organized under `/api/products`, `/api/search`,
 `/api/orders`, and `/api/assistant`.
 
+Order placement merges repeated product IDs by summing their quantities before
+stock validation and reservation. An `Idempotency-Key` replay with the same
+normalized customer email and merged line items returns the original order;
+reusing that key for a different payload returns `409 Conflict`.
+
 ## Configuration and security
 
 Never commit `.env` or provider credentials. Embedding and LLM endpoints, models,

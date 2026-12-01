@@ -8,6 +8,8 @@ public record SearchProperties(
         String embeddingApiUrl,
         String embeddingModel,
         String embeddingApiKey,
+        int embeddingDimensions,
+        int embeddingTimeoutMs,
         String llmProvider,
         String llmApiUrl,
         String llmModel,
