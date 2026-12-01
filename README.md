@@ -44,6 +44,12 @@ stock validation and reservation. An `Idempotency-Key` replay with the same
 normalized customer email and merged line items returns the original order;
 reusing that key for a different payload returns `409 Conflict`.
 
+The assistant endpoint (`POST /api/assistant/chat`) uses catalog and order
+services for live, grounded answers and works without an external LLM provider.
+Order placement requires a structured `pendingOrder` and explicit confirmation
+(`confirmed: true` or a confirmation turn); initial purchase intent never submits
+an order.
+
 ## Configuration and security
 
 Never commit `.env` or provider credentials. Embedding and LLM endpoints, models,
