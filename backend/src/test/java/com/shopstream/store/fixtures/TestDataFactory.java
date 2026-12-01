@@ -12,15 +12,34 @@ public final class TestDataFactory {
     }
 
     public static Product product(String id, int stock) {
-        return new Product(
+        return product(
                 id,
                 "SKU-" + id,
                 "Test product",
-                "A reusable product fixture",
-                ProductCategory.OTHER,
+                ProductCategory.ELECTRONICS,
                 new BigDecimal("19.99"),
                 stock,
-                ProductStatus.ACTIVE,
                 List.of("test"));
+    }
+
+    public static Product product(
+            String id,
+            String sku,
+            String name,
+            ProductCategory category,
+            BigDecimal price,
+            int stockLevel,
+            List<String> tags) {
+        return new Product(
+                id,
+                sku,
+                name,
+                "A reusable short product description",
+                "A reusable product fixture",
+                category,
+                price,
+                stockLevel,
+                tags,
+                ProductStatus.ACTIVE);
     }
 }

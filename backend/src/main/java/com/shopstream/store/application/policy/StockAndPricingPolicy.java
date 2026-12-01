@@ -11,7 +11,7 @@ public class StockAndPricingPolicy {
         if (quantity <= 0) {
             throw new InvalidRequestException("Quantity must be positive");
         }
-        if (product.stock() < quantity) {
+        if (product.stockLevel() < quantity) {
             throw new InsufficientStockException("Insufficient stock for product " + product.id());
         }
     }

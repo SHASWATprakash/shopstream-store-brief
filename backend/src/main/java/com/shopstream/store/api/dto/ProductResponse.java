@@ -7,10 +7,11 @@ public record ProductResponse(
         String id,
         String sku,
         String name,
+        String shortDescription,
         String description,
         String category,
         BigDecimal price,
-        int stock,
+        int stockLevel,
         String status,
         List<String> tags) {
 }

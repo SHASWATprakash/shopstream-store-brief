@@ -1,12 +1,8 @@
 package com.shopstream.store.domain.repository;
 
 import com.shopstream.store.domain.model.Product;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-import java.util.List;
-import java.util.Optional;
-
-public interface ProductRepository {
-    Optional<Product> findById(String id);
-
-    List<Product> findAll();
+public interface ProductRepository extends JpaRepository<Product, String>, JpaSpecificationExecutor<Product> {
 }

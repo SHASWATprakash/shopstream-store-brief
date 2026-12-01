@@ -4,6 +4,18 @@ server:
 spring:
   application:
     name: shopstream-store
+  datasource:
+    url: ${DATABASE_URL:jdbc:h2:mem:shopstream;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}
+    username: ${DATABASE_USERNAME:sa}
+    password: ${DATABASE_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
 
 storefront:
   cors:

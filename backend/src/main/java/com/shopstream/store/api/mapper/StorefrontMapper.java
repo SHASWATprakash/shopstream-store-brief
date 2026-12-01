@@ -11,10 +11,11 @@ public class StorefrontMapper {
                 product.id(),
                 product.sku(),
                 product.name(),
+                product.shortDescription(),
                 product.description(),
                 product.category().name(),
                 product.price(),
-                product.stock(),
+                product.stockLevel(),
                 product.status().name(),
                 product.tags());
     }

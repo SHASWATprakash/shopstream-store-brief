@@ -1,11 +1,7 @@
 package com.shopstream.store.domain.repository;
 
 import com.shopstream.store.domain.model.Order;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-import java.util.Optional;
-
-public interface OrderRepository {
-    Optional<Order> findById(String id);
-
-    Order save(Order order);
+public interface OrderRepository extends JpaRepository<Order, String> {
 }
