@@ -1,0 +1,23 @@
+package com.shopstream.store.application.policy;
+
+import com.shopstream.store.domain.exception.InsufficientStockException;
+import com.shopstream.store.domain.exception.InvalidRequestException;
+import com.shopstream.store.domain.model.Product;
+
+import java.math.BigDecimal;
+
+public class StockAndPricingPolicy {
+    public void validatePurchase(Product product, int quantity) {
+        if (quantity <= 0) {
+            throw new InvalidRequestException("Quantity must be positive");
+        }
+        if (product.stock() < quantity) {
+            throw new InsufficientStockException("Insufficient stock for product " + product.id());
+        }
+    }
+
+    public BigDecimal lineTotal(Product product, int quantity) {
+        validatePurchase(product, quantity);
+        return product.price().multiply(BigDecimal.valueOf(quantity));
+    }
+}

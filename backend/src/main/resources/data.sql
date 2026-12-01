@@ -1,0 +1,1 @@
+-- Seed catalog data (PRD-001 through PRD-008) will be added with catalog persistence.

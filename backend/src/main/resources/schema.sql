@@ -1,0 +1,1 @@
+-- Persistence schema will be added when a database adapter is selected.

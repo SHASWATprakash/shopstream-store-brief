@@ -1,0 +1,19 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: shopstream-store
+
+storefront:
+  cors:
+    allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+  search:
+    embedding-provider: ${EMBEDDING_PROVIDER:none}
+    embedding-api-url: ${EMBEDDING_API_URL:}
+    embedding-model: ${EMBEDDING_MODEL:}
+    embedding-api-key: ${EMBEDDING_API_KEY:}
+    llm-provider: ${LLM_PROVIDER:none}
+    llm-api-url: ${LLM_API_URL:}
+    llm-model: ${LLM_MODEL:}
+    llm-api-key: ${LLM_API_KEY:}
