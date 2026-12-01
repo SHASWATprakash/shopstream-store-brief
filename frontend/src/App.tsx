@@ -1,27 +1,157 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { AssistantDrawer } from './features/assistant/AssistantDrawer';
+import { ProductDetailView } from './features/catalog/ProductDetailView';
 import { ProductGrid } from './features/catalog/ProductGrid';
+import { CartCheckoutPanel } from './features/orders/CartCheckoutPanel';
+import { OrderConfirmationCard } from './features/orders/OrderConfirmationCard';
+import { OrderLookupAndHistory } from './features/orders/OrderLookupAndHistory';
 import { SemanticSearchBar } from './features/search/SemanticSearchBar';
 import { ErrorBanner } from './shared/components/ErrorBanner';
 import { LoadingSkeleton } from './shared/components/LoadingSkeleton';
 import { storefrontApi } from './shared/api/storefrontApi';
+import { HttpError } from './shared/api/httpClient';
 import { getErrorMessage } from './shared/utils/errorUtils';
-import type { Product } from './shared/types/storefront';
+import type { Order, Product, ProductCategory, SearchMode } from './shared/types/storefront';
+
+type CartLine = { product: Product; quantity: number };
+const categories: Array<{ label: string; value?: ProductCategory }> = [
+  { label: 'All', value: undefined },
+  { label: 'Electronics', value: 'ELECTRONICS' },
+  { label: 'Apparel', value: 'APPAREL' },
+  { label: 'Home', value: 'HOME' },
+];
 
 function App() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [selectedProduct, setSelectedProduct] = useState<Product>();
+  const [searchMode, setSearchMode] = useState<SearchMode>();
+  const [activeCategory, setActiveCategory] = useState<ProductCategory>();
   const [error, setError] = useState<string>();
+  const [orderError, setOrderError] = useState<string>();
   const [loading, setLoading] = useState(false);
+  const [placingOrder, setPlacingOrder] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [order, setOrder] = useState<Order>();
+  const [lookupOrder, setLookupOrder] = useState<Order>();
+  const [orderHistory, setOrderHistory] = useState<Order[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    storefrontApi.getProducts({ page: 0, size: 100 })
+      .then((page) => {
+        if (active) setProducts(page.content);
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(getErrorMessage(cause));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function search(query: string) {
     setLoading(true);
     setError(undefined);
+    setActiveCategory(undefined);
     try {
-      const response = await storefrontApi.search({ query, limit: 12 });
-      setProducts(response.results);
+      const response = await storefrontApi.searchSemantic(query, 12);
+      setProducts(response.results.map((result) => result.product));
+      setSearchMode(response.searchMode);
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function filterCategory(category?: ProductCategory) {
+    setLoading(true);
+    setError(undefined);
+    setActiveCategory(category);
+    setSearchMode(undefined);
+    try {
+      const page = await storefrontApi.getProducts({ category, page: 0, size: 100 });
+      setProducts(page.content);
+    } catch (cause) {
+      setError(getErrorMessage(cause));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function addToCart(product: Product) {
+    setCart((current) => {
+      const existing = current.find((line) => line.product.id === product.id);
+      if (existing) {
+        return current.map((line) => line.product.id === product.id
+          ? { ...line, quantity: Math.min(line.quantity + 1, product.stockLevel) }
+          : line);
+      }
+      return [...current, { product, quantity: 1 }];
+    });
+    setOrderError(undefined);
+  }
+
+  function setQuantity(productId: string, quantity: number) {
+    setCart((current) => quantity <= 0
+      ? current.filter((line) => line.product.id !== productId)
+      : current.map((line) => line.product.id === productId
+        ? { ...line, quantity: Math.min(quantity, line.product.stockLevel) }
+        : line));
+  }
+
+  async function placeOrder(customerEmail: string) {
+    setPlacingOrder(true);
+    setOrderError(undefined);
+    try {
+      const placed = await storefrontApi.placeOrder({
+        customerEmail,
+        lines: cart.map(({ product, quantity }) => ({ productId: product.id, quantity })),
+      }, crypto.randomUUID());
+      setOrder(placed);
+      setCart([]);
+    } catch (cause) {
+      setOrderError(cause instanceof HttpError && cause.status === 409
+        ? `Stock changed before checkout. ${cause.message} Please update your bag and try again.`
+        : getErrorMessage(cause));
+    } finally {
+      setPlacingOrder(false);
+    }
+  }
+
+  async function findOrder(id: string) {
+    setError(undefined);
+    setLookupOrder(undefined);
+    setOrderHistory([]);
+    try {
+      setLookupOrder(await storefrontApi.getOrder(id));
+    } catch (cause) {
+      setError(getErrorMessage(cause));
+    }
+  }
+
+  async function findOrderHistory(email: string) {
+    setError(undefined);
+    setLookupOrder(undefined);
+    setOrderHistory([]);
+    try {
+      setOrderHistory(await storefrontApi.getOrdersByEmail(email));
+    } catch (cause) {
+      setError(getErrorMessage(cause));
+    }
+  }
+
+  async function showRelatedProduct(productId: string) {
+    try {
+      setSelectedProduct(await storefrontApi.getProduct(productId));
+      setError(undefined);
+    } catch (cause) {
+      setError(getErrorMessage(cause));
     }
   }
 
@@ -33,6 +163,9 @@ function App() {
           <span>shopstream</span>
         </a>
         <span className="header-note">Thoughtful finds, found faster.</span>
+        <button type="button" className="assistant-toggle" onClick={() => setAssistantOpen(true)}>
+          Ask the assistant
+        </button>
       </header>
       <section className="hero" aria-labelledby="hero-title">
         <p className="eyebrow">THE EVERYDAY EDIT</p>
@@ -44,14 +177,58 @@ function App() {
         <div className="section-heading">
           <div>
             <p className="eyebrow">CURATED FOR YOU</p>
-            <h2>{products.length ? 'Search results' : 'A little inspiration'}</h2>
+            <h2>{searchMode ? 'Search results' : 'A little inspiration'}</h2>
           </div>
-          <span className="result-count">{products.length} items</span>
+          <div className="catalog-meta">
+            {searchMode && <span className={`search-mode mode-${searchMode.toLowerCase()}`} role="status">{searchMode.replaceAll('_', ' ')}</span>}
+            <span className="result-count">{products.length} items</span>
+          </div>
         </div>
+        <nav className="category-pills" aria-label="Filter by category">
+          {categories.map((category) => (
+            <button
+              type="button"
+              key={category.label}
+              className={(activeCategory ?? undefined) === category.value ? 'active' : ''}
+              aria-pressed={(activeCategory ?? undefined) === category.value}
+              onClick={() => void filterCategory(category.value)}
+            >
+              {category.label}
+            </button>
+          ))}
+        </nav>
         {error && <ErrorBanner message={error} />}
-        {loading ? <LoadingSkeleton /> : <ProductGrid products={products} />}
+        {loading ? <LoadingSkeleton /> : (
+          <ProductGrid products={products} onSelect={setSelectedProduct} onAddToCart={addToCart} />
+        )}
       </section>
+      <div className="store-panels">
+        <div className="store-main-panels">
+          {selectedProduct && (
+            <ProductDetailView
+              product={selectedProduct}
+              onClose={() => setSelectedProduct(undefined)}
+              onAddToCart={addToCart}
+              onSelectRelated={(id) => void showRelatedProduct(id)}
+            />
+          )}
+          {orderError && <ErrorBanner message={orderError} />}
+          {order && <OrderConfirmationCard order={order} />}
+          <OrderLookupAndHistory
+            onLookup={findOrder}
+            onHistory={findOrderHistory}
+            orders={lookupOrder ? [lookupOrder] : orderHistory}
+          />
+        </div>
+        <CartCheckoutPanel
+          items={cart}
+          onQuantityChange={setQuantity}
+          onCheckout={placeOrder}
+          busy={placingOrder}
+        />
+      </div>
       <footer>SHOPSTREAM STORE <span>·</span> DISCOVER WITH INTENTION</footer>
+      <AssistantDrawer open={assistantOpen} onClose={() => setAssistantOpen(false)} />
     </main>
   );
 }

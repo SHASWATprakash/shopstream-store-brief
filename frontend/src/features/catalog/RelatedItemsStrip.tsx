@@ -1,20 +1,26 @@
-import type { Product } from '../../shared/types/storefront';
+import type { RelatedProduct } from '../../shared/types/storefront';
 import { formatCurrency } from '../../shared/utils/formatters';
 
 type RelatedItemsStripProps = {
-  products: Product[];
+  products: RelatedProduct[];
+  onSelect: (productId: string) => void;
 };
 
-export function RelatedItemsStrip({ products }: RelatedItemsStripProps) {
+export function RelatedItemsStrip({ products, onSelect }: RelatedItemsStripProps) {
   if (products.length === 0) {
-    return null;
+    return <p className="empty-related">No related products are available.</p>;
   }
   return (
     <section className="related-items" aria-label="Related items">
-      <h3>You may also like</h3>
       <ul>
         {products.map((product) => (
-          <li key={product.id}>{product.name} <span>{formatCurrency(product.price)}</span></li>
+          <li key={product.productId}>
+            <button type="button" onClick={() => onSelect(product.productId)}>
+              <strong>{product.name}</strong>
+              <span>{formatCurrency(product.price)}</span>
+              <small>{product.reason}</small>
+            </button>
+          </li>
         ))}
       </ul>
     </section>

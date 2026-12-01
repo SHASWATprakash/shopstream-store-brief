@@ -21,6 +21,9 @@ export function SemanticSearchBar({ onSearch }: SemanticSearchBarProps) {
       <span className="search-icon" aria-hidden="true">⌕</span>
       <input
         id="store-search"
+        name="query"
+        maxLength={300}
+        required
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Try “a cozy layer for cool mornings”…"
