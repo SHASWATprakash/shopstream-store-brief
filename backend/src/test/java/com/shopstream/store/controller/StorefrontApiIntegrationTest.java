@@ -50,6 +50,24 @@ class StorefrontApiIntegrationTest {
                 .andExpect(jsonPath("$.error").value("Conflict"));
     }
 
+    @Test
+    void formatsUnexpectedErrorsAsSafeInternalServerErrors() throws Exception {
+        mockMvc.perform(get("/test-errors/internal-error"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.error").value("Internal Server Error"))
+                .andExpect(jsonPath("$.message").value("An unexpected error occurred. Please try again."))
+                .andExpect(jsonPath("$.path").value("/test-errors/internal-error"));
+    }
+
+    @Test
+    void doesNotMapUnexpectedIllegalArgumentExceptionsToBadRequest() throws Exception {
+        mockMvc.perform(get("/test-errors/programming-error"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.message").value("An unexpected error occurred. Please try again."));
+    }
+
     @RestController
     static class ExceptionTestController {
         @GetMapping("/test-errors/bad-request")
@@ -65,6 +83,16 @@ class StorefrontApiIntegrationTest {
         @GetMapping("/test-errors/conflict")
         void conflict() {
             throw new InsufficientStockException("Not enough stock");
+        }
+
+        @GetMapping("/test-errors/internal-error")
+        void internalError() {
+            throw new IllegalStateException("Sensitive database failure");
+        }
+
+        @GetMapping("/test-errors/programming-error")
+        void programmingError() {
+            throw new IllegalArgumentException("Unexpected internal state");
         }
     }
 }

@@ -5,12 +5,14 @@ import com.shopstream.store.api.dto.SearchMode;
 import com.shopstream.store.api.dto.SemanticSearchResponse;
 import com.shopstream.store.api.dto.SemanticSearchResult;
 import com.shopstream.store.api.mapper.StorefrontMapper;
+import com.shopstream.store.application.exception.EmbeddingProviderException;
 import com.shopstream.store.application.port.EmbeddingGateway;
 import com.shopstream.store.application.policy.SearchScoringPolicy;
 import com.shopstream.store.domain.model.Product;
 import com.shopstream.store.domain.model.ProductStatus;
 import com.shopstream.store.domain.repository.ProductRepository;
 import com.shopstream.store.infrastructure.embeddings.InMemoryVectorIndex;
+import com.shopstream.store.infrastructure.embeddings.VectorIndexException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -60,9 +62,10 @@ public class SemanticSearchService {
             queryVector = embeddingGateway.embedText(query);
             int expectedDimensions = embeddingGateway.dimensions();
             if (expectedDimensions > 0 && queryVector.length != expectedDimensions) {
-                throw new IllegalArgumentException("Query embedding dimension did not match configured dimensions");
+                throw new EmbeddingProviderException(
+                        "Query embedding dimension did not match configured dimensions");
             }
-        } catch (RuntimeException exception) {
+        } catch (EmbeddingProviderException exception) {
             return keywordFallbackAfterFailure(query, limit, products, exception);
         }
 
@@ -78,9 +81,9 @@ public class SemanticSearchService {
                     .limit(limit)
                     .toList();
             if (ranked.isEmpty()) {
-                throw new IllegalStateException("No catalog vectors are available");
+                throw new VectorIndexException("No catalog vectors are available");
             }
-        } catch (RuntimeException exception) {
+        } catch (VectorIndexException exception) {
             return keywordFallbackAfterFailure(query, limit, products, exception);
         }
         return response(query, SearchMode.SEMANTIC, ranked);
@@ -91,8 +94,7 @@ public class SemanticSearchService {
             int limit,
             List<Product> products,
             RuntimeException exception) {
-        logger.warn("Semantic search is unavailable; using keyword fallback ({})",
-                exception.getClass().getSimpleName());
+        logger.warn("Semantic search is unavailable; using keyword fallback", exception);
         return keywordFallback(query, limit, products);
     }
 

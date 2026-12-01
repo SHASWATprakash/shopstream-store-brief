@@ -1,5 +1,6 @@
 package com.shopstream.store.infrastructure.embeddings;
 
+import com.shopstream.store.application.exception.EmbeddingProviderException;
 import com.shopstream.store.application.port.EmbeddingGateway;
 import com.shopstream.store.domain.model.Product;
 import com.shopstream.store.domain.repository.ProductRepository;
@@ -48,10 +49,9 @@ public class CatalogVectorIndexer implements ApplicationRunner {
             for (Product product : products) {
                 vectorIndex.put(product.id(), embeddingGateway.embedText(catalogText(product)));
             }
-        } catch (RuntimeException exception) {
+        } catch (EmbeddingProviderException | VectorIndexException exception) {
             vectorIndex.clear();
-            logger.warn("Catalog vector indexing failed; keyword search will be used ({})",
-                    exception.getClass().getSimpleName());
+            logger.warn("Catalog vector indexing failed; keyword search will be used", exception);
         }
     }
 

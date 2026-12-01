@@ -2,6 +2,7 @@ package com.shopstream.store.service;
 
 import com.shopstream.store.api.dto.SearchMode;
 import com.shopstream.store.api.mapper.StorefrontMapper;
+import com.shopstream.store.application.exception.EmbeddingProviderException;
 import com.shopstream.store.application.port.EmbeddingGateway;
 import com.shopstream.store.application.policy.SearchScoringPolicy;
 import com.shopstream.store.application.policy.SimilarityCalculator;
@@ -10,6 +11,7 @@ import com.shopstream.store.domain.repository.ProductRepository;
 import com.shopstream.store.fixtures.TestDataFactory;
 import com.shopstream.store.infrastructure.embeddings.CatalogVectorIndexer;
 import com.shopstream.store.infrastructure.embeddings.InMemoryVectorIndex;
+import com.shopstream.store.infrastructure.embeddings.VectorIndexException;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
@@ -50,7 +52,7 @@ class SemanticSearchServiceTest {
         EmbeddingGateway failingGateway = new EmbeddingGateway() {
             @Override
             public float[] embedText(String text) {
-                throw new IllegalStateException("provider unavailable");
+                throw new EmbeddingProviderException("provider unavailable");
             }
 
             @Override
@@ -74,6 +76,66 @@ class SemanticSearchServiceTest {
 
         assertEquals(SearchMode.KEYWORD_FALLBACK, response.searchMode());
         assertEquals("PRD-001", response.results().get(0).product().id());
+    }
+
+    @Test
+    void fallsBackWhenVectorIndexIsUnavailable() {
+        ProductRepository productRepository = mock(ProductRepository.class);
+        when(productRepository.findAll()).thenReturn(TestDataFactory.catalogProducts());
+        InMemoryVectorIndex failingIndex = new InMemoryVectorIndex(new SimilarityCalculator()) {
+            @Override
+            public boolean contains(String id) {
+                return true;
+            }
+
+            @Override
+            public double similarity(String id, float[] queryVector) {
+                throw new VectorIndexException("index unavailable");
+            }
+        };
+        SemanticSearchService service = new SemanticSearchService(
+                new DemoEmbeddingGateway(),
+                productRepository,
+                failingIndex,
+                new SearchScoringPolicy(),
+                new StorefrontMapper());
+
+        var response = service.search("wireless listening for commuting", 3);
+
+        assertEquals(SearchMode.KEYWORD_FALLBACK, response.searchMode());
+        assertEquals("PRD-001", response.results().get(0).product().id());
+    }
+
+    @Test
+    void propagatesUnexpectedEmbeddingRuntimeFailures() {
+        ProductRepository productRepository = mock(ProductRepository.class);
+        when(productRepository.findAll()).thenReturn(TestDataFactory.catalogProducts());
+        EmbeddingGateway brokenGateway = new EmbeddingGateway() {
+            @Override
+            public float[] embedText(String text) {
+                throw new IllegalStateException("unexpected application defect");
+            }
+
+            @Override
+            public int dimensions() {
+                return 0;
+            }
+
+            @Override
+            public boolean isConfigured() {
+                return true;
+            }
+        };
+        SemanticSearchService service = new SemanticSearchService(
+                brokenGateway,
+                productRepository,
+                new InMemoryVectorIndex(new SimilarityCalculator()),
+                new SearchScoringPolicy(),
+                new StorefrontMapper());
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalStateException.class,
+                () -> service.search("wireless listening for commuting", 3));
     }
 
     private static class DemoEmbeddingGateway implements EmbeddingGateway {

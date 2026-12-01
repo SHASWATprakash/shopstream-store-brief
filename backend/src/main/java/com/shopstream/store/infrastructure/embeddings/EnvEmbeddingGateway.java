@@ -3,6 +3,7 @@ package com.shopstream.store.infrastructure.embeddings;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopstream.store.application.exception.EmbeddingProviderException;
 import com.shopstream.store.application.port.EmbeddingGateway;
 import com.shopstream.store.infrastructure.config.SearchProperties;
 import org.springframework.stereotype.Component;
@@ -37,7 +38,7 @@ public class EnvEmbeddingGateway implements EmbeddingGateway {
             throw new IllegalArgumentException("Text to embed must not be blank");
         }
         if (!isConfigured()) {
-            throw new IllegalStateException("Embedding provider is not configured");
+            throw new EmbeddingProviderException("Embedding provider is not configured");
         }
 
         String requestBody;
@@ -46,32 +47,38 @@ public class EnvEmbeddingGateway implements EmbeddingGateway {
                     "model", properties.embeddingModel(),
                     "input", text));
         } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Could not serialize embedding request", exception);
+            throw new EmbeddingProviderException("Could not serialize embedding request", exception);
         }
 
-        HttpRequest.Builder request = HttpRequest.newBuilder()
-                .uri(URI.create(properties.embeddingApiUrl()))
-                .timeout(timeout())
-                .header("Content-Type", "application/json")
-                .header("Accept", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(requestBody));
-        if (properties.embeddingApiKey() != null && !properties.embeddingApiKey().isBlank()) {
-            request.header("Authorization", "Bearer " + properties.embeddingApiKey());
+        HttpRequest httpRequest;
+        try {
+            HttpRequest.Builder request = HttpRequest.newBuilder()
+                    .uri(URI.create(properties.embeddingApiUrl()))
+                    .timeout(timeout())
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(requestBody));
+            if (properties.embeddingApiKey() != null && !properties.embeddingApiKey().isBlank()) {
+                request.header("Authorization", "Bearer " + properties.embeddingApiKey());
+            }
+            httpRequest = request.build();
+        } catch (IllegalArgumentException exception) {
+            throw new EmbeddingProviderException("Embedding provider request configuration is invalid", exception);
         }
 
         try {
             HttpResponse<String> response = httpClient.send(
-                    request.build(),
+                    httpRequest,
                     HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException("Embedding provider returned HTTP " + response.statusCode());
+                throw new EmbeddingProviderException("Embedding provider returned HTTP " + response.statusCode());
             }
             return parseEmbedding(response.body());
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Embedding request was interrupted", exception);
+            throw new EmbeddingProviderException("Embedding request was interrupted", exception);
         } catch (IOException exception) {
-            throw new IllegalStateException("Embedding provider request failed", exception);
+            throw new EmbeddingProviderException("Embedding provider request failed", exception);
         }
     }
 
@@ -93,11 +100,16 @@ public class EnvEmbeddingGateway implements EmbeddingGateway {
                 && !properties.embeddingModel().isBlank();
     }
 
-    private float[] parseEmbedding(String body) throws IOException {
-        JsonNode root = objectMapper.readTree(body);
+    private float[] parseEmbedding(String body) {
+        JsonNode root;
+        try {
+            root = objectMapper.readTree(body);
+        } catch (IOException exception) {
+            throw new EmbeddingProviderException("Embedding provider returned invalid JSON", exception);
+        }
         JsonNode embedding = root.path("data").path(0).path("embedding");
         if (!embedding.isArray() || embedding.isEmpty()) {
-            throw new IllegalStateException("Embedding provider response did not contain a vector");
+            throw new EmbeddingProviderException("Embedding provider response did not contain a vector");
         }
 
         float[] vector = new float[embedding.size()];
@@ -105,21 +117,21 @@ public class EnvEmbeddingGateway implements EmbeddingGateway {
         for (int index = 0; index < embedding.size(); index++) {
             JsonNode value = embedding.get(index);
             if (!value.isNumber()) {
-                throw new IllegalStateException("Embedding provider returned a non-numeric vector value");
+                throw new EmbeddingProviderException("Embedding provider returned a non-numeric vector value");
             }
             vector[index] = value.floatValue();
             if (!Float.isFinite(vector[index])) {
-                throw new IllegalStateException("Embedding provider returned a non-finite vector value");
+                throw new EmbeddingProviderException("Embedding provider returned a non-finite vector value");
             }
             normSquared += (double) vector[index] * vector[index];
         }
         if (normSquared == 0 || !Double.isFinite(normSquared)) {
-            throw new IllegalStateException("Embedding provider returned a zero-norm vector");
+            throw new EmbeddingProviderException("Embedding provider returned a zero-norm vector");
         }
 
         int configuredDimensions = properties.embeddingDimensions();
         if (configuredDimensions > 0 && vector.length != configuredDimensions) {
-            throw new IllegalStateException("Embedding vector dimension did not match configured dimensions");
+            throw new EmbeddingProviderException("Embedding vector dimension did not match configured dimensions");
         }
         int expectedDimensions = discoveredDimensions.get();
         if (expectedDimensions == 0) {
@@ -127,7 +139,7 @@ public class EnvEmbeddingGateway implements EmbeddingGateway {
             expectedDimensions = discoveredDimensions.get();
         }
         if (expectedDimensions != vector.length) {
-            throw new IllegalStateException("Embedding provider returned inconsistent vector dimensions");
+            throw new EmbeddingProviderException("Embedding provider returned inconsistent vector dimensions");
         }
         return vector;
     }
