@@ -34,7 +34,7 @@ export function CartCheckoutPanel({
               <div><strong>{product.name}</strong><span>{formatCurrency(product.price)} each</span></div>
               <div className="quantity-control" aria-label={`Quantity for ${product.name}`}>
                 <button type="button" aria-label={`Decrease ${product.name}`} onClick={() => onQuantityChange(product.id, quantity - 1)}>−</button>
-                <span>{quantity}</span>
+                <output aria-label={`Quantity: ${quantity}`}>{quantity}</output>
                 <button type="button" aria-label={`Increase ${product.name}`} onClick={() => onQuantityChange(product.id, quantity + 1)}>+</button>
               </div>
             </li>

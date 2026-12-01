@@ -65,7 +65,9 @@ class AssistantApiIntegrationTest {
                 .andExpect(jsonPath("$.order").doesNotExist())
                 .andExpect(jsonPath("$.reply", containsString("Wireless Earbuds Pro")))
                 .andExpect(jsonPath("$.toolCalls[*].name").value(
-                        org.hamcrest.Matchers.hasItem("getProduct")));
+                        org.hamcrest.Matchers.hasItem("getProduct")))
+                .andExpect(jsonPath("$.toolCalls[*].name").value(
+                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("placeOrder"))));
 
         assertEquals(45, productRepository.findById("PRD-001").orElseThrow().stockLevel());
         assertEquals(0, orderRepository.count());

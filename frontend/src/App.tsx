@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AssistantDrawer } from './features/assistant/AssistantDrawer';
 import { ProductDetailView } from './features/catalog/ProductDetailView';
 import { ProductGrid } from './features/catalog/ProductGrid';
@@ -28,6 +28,7 @@ function App() {
   const [searchMode, setSearchMode] = useState<SearchMode>();
   const [activeCategory, setActiveCategory] = useState<ProductCategory>();
   const [error, setError] = useState<string>();
+  const [lookupError, setLookupError] = useState<string>();
   const [orderError, setOrderError] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [placingOrder, setPlacingOrder] = useState(false);
@@ -35,52 +36,67 @@ function App() {
   const [order, setOrder] = useState<Order>();
   const [lookupOrder, setLookupOrder] = useState<Order>();
   const [orderHistory, setOrderHistory] = useState<Order[]>([]);
+  const orderLookupRequest = useRef(0);
+  const catalogRequestSequence = useRef(0);
 
-  useEffect(() => {
-    let active = true;
+  function resetCatalog() {
+    const requestId = ++catalogRequestSequence.current;
     setLoading(true);
+    setError(undefined);
+    setSearchMode(undefined);
+    setActiveCategory(undefined);
+    setSelectedProduct(undefined);
     storefrontApi.getProducts({ page: 0, size: 100 })
       .then((page) => {
-        if (active) setProducts(page.content);
+        if (requestId === catalogRequestSequence.current) setProducts(page.content);
       })
       .catch((cause: unknown) => {
-        if (active) setError(getErrorMessage(cause));
+        if (requestId === catalogRequestSequence.current) setError(getErrorMessage(cause));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (requestId === catalogRequestSequence.current) setLoading(false);
       });
+  }
+
+  useEffect(() => {
+    void resetCatalog();
     return () => {
-      active = false;
+      catalogRequestSequence.current += 1;
     };
   }, []);
 
   async function search(query: string) {
+    const requestId = ++catalogRequestSequence.current;
     setLoading(true);
     setError(undefined);
     setActiveCategory(undefined);
+    setSelectedProduct(undefined);
     try {
       const response = await storefrontApi.searchSemantic(query, 12);
-      setProducts(response.results.map((result) => result.product));
-      setSearchMode(response.searchMode);
+      if (requestId === catalogRequestSequence.current) {
+        setProducts(response.results.map((result) => result.product));
+        setSearchMode(response.searchMode);
+      }
     } catch (cause) {
-      setError(getErrorMessage(cause));
+      if (requestId === catalogRequestSequence.current) setError(getErrorMessage(cause));
     } finally {
-      setLoading(false);
+      if (requestId === catalogRequestSequence.current) setLoading(false);
     }
   }
 
   async function filterCategory(category?: ProductCategory) {
+    const requestId = ++catalogRequestSequence.current;
     setLoading(true);
     setError(undefined);
     setActiveCategory(category);
     setSearchMode(undefined);
     try {
       const page = await storefrontApi.getProducts({ category, page: 0, size: 100 });
-      setProducts(page.content);
+      if (requestId === catalogRequestSequence.current) setProducts(page.content);
     } catch (cause) {
-      setError(getErrorMessage(cause));
+      if (requestId === catalogRequestSequence.current) setError(getErrorMessage(cause));
     } finally {
-      setLoading(false);
+      if (requestId === catalogRequestSequence.current) setLoading(false);
     }
   }
 
@@ -125,25 +141,36 @@ function App() {
   }
 
   async function findOrder(id: string) {
-    setError(undefined);
+    const requestId = ++orderLookupRequest.current;
+    setLookupError(undefined);
     setLookupOrder(undefined);
     setOrderHistory([]);
     try {
-      setLookupOrder(await storefrontApi.getOrder(id));
+      const foundOrder = await storefrontApi.getOrder(id);
+      if (requestId === orderLookupRequest.current) setLookupOrder(foundOrder);
     } catch (cause) {
-      setError(getErrorMessage(cause));
+      if (requestId === orderLookupRequest.current) setLookupError(getErrorMessage(cause));
     }
   }
 
   async function findOrderHistory(email: string) {
-    setError(undefined);
+    const requestId = ++orderLookupRequest.current;
+    setLookupError(undefined);
     setLookupOrder(undefined);
     setOrderHistory([]);
     try {
-      setOrderHistory(await storefrontApi.getOrdersByEmail(email));
+      const history = await storefrontApi.getOrdersByEmail(email);
+      if (requestId === orderLookupRequest.current) setOrderHistory(history);
     } catch (cause) {
-      setError(getErrorMessage(cause));
+      if (requestId === orderLookupRequest.current) setLookupError(getErrorMessage(cause));
     }
+  }
+
+  function clearOrderLookup() {
+    orderLookupRequest.current += 1;
+    setLookupError(undefined);
+    setLookupOrder(undefined);
+    setOrderHistory([]);
   }
 
   async function showRelatedProduct(productId: string) {
@@ -171,7 +198,7 @@ function App() {
         <p className="eyebrow">THE EVERYDAY EDIT</p>
         <h1 id="hero-title">Find your next<br />favorite thing.</h1>
         <p className="hero-copy">Describe what you’re looking for. We’ll find the products that fit.</p>
-        <SemanticSearchBar onSearch={search} />
+        <SemanticSearchBar onSearch={search} onClear={resetCatalog} />
       </section>
       <section className="catalog" aria-label="Product results">
         <div className="section-heading">
@@ -213,11 +240,13 @@ function App() {
             />
           )}
           {orderError && <ErrorBanner message={orderError} />}
-          {order && <OrderConfirmationCard order={order} />}
+          {order && <OrderConfirmationCard order={order} onDismiss={() => setOrder(undefined)} />}
           <OrderLookupAndHistory
             onLookup={findOrder}
             onHistory={findOrderHistory}
+            onClear={clearOrderLookup}
             orders={lookupOrder ? [lookupOrder] : orderHistory}
+            error={lookupError}
           />
         </div>
         <CartCheckoutPanel

@@ -1,5 +1,6 @@
 import type { Product } from '../../shared/types/storefront';
 import { formatCurrency } from '../../shared/utils/formatters';
+import { isProductOutOfStock } from '../../shared/utils/productUtils';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
 type ProductGridProps = {
@@ -17,6 +18,7 @@ export function ProductGrid({ products, onSelect, onAddToCart }: ProductGridProp
     <div className="product-grid">
       {products.map((product) => (
         <article className="product-card" key={product.id}>
+          {isProductOutOfStock(product) && <span className="out-of-stock-label">Out of stock</span>}
           <button className="product-card-main" type="button" onClick={() => onSelect(product)}>
             <div className="product-art" aria-hidden="true">
               <span>{product.category.slice(0, 1)}</span>
@@ -32,10 +34,10 @@ export function ProductGrid({ products, onSelect, onAddToCart }: ProductGridProp
           <button
             type="button"
             className="product-add"
-            disabled={product.stockLevel <= 0 || product.status === 'OUT_OF_STOCK'}
+            disabled={isProductOutOfStock(product)}
             onClick={() => onAddToCart(product)}
           >
-            Add to bag
+            {isProductOutOfStock(product) ? 'Out of stock' : 'Add to bag'}
           </button>
         </article>
       ))}

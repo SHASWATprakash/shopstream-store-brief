@@ -78,7 +78,9 @@ class OrderApiIntegrationTest {
         mockMvc.perform(get("/api/orders").param("customerEmail", "BUYER@example.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].orderNumber").value(placedOrder.orderNumber()));
+                .andExpect(jsonPath("$[0].orderNumber").value(placedOrder.orderNumber()))
+                .andExpect(jsonPath("$[0].lines[0].productName").value("Wireless Earbuds Pro"))
+                .andExpect(jsonPath("$[0].lines[0].unitPriceSnapshot").value(79.99));
     }
 
     @Test
@@ -104,6 +106,11 @@ class OrderApiIntegrationTest {
                                 """)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(containsString("not available")));
+        assertEquals(0, productRepository.findById("PRD-001").orElseThrow().stockLevel());
+        mockMvc.perform(get("/api/products/PRD-001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stockLevel").value(0))
+                .andExpect(jsonPath("$.status").value("OUT_OF_STOCK"));
         assertEquals(1, orderRepository.count());
     }
 

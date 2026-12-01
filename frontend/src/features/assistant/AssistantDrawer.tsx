@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { storefrontApi } from '../../shared/api/storefrontApi';
 import type { AssistantChatRequest, ChatMessage, CreateOrderPayload, Product } from '../../shared/types/storefront';
 import { getErrorMessage } from '../../shared/utils/errorUtils';
+import { isProductOutOfStock } from '../../shared/utils/productUtils';
 import { OrderConfirmationCard } from '../orders/OrderConfirmationCard';
 
 type AssistantDrawerProps = {
@@ -42,7 +43,7 @@ export function AssistantDrawer({ open, onClose }: AssistantDrawerProps) {
   const canConfirmOrder = Boolean(
     email.trim()
     && selectedProduct
-    && selectedProduct.status === 'ACTIVE'
+    && !isProductOutOfStock(selectedProduct)
     && quantity > 0
     && quantity <= selectedProduct.stockLevel,
   );
@@ -116,8 +117,10 @@ export function AssistantDrawer({ open, onClose }: AssistantDrawerProps) {
             <select id="assistant-product" value={productId} onChange={(event) => setProductId(event.target.value)} required>
               <option value="">Choose a product</option>
               {assistantProducts.map((product) => (
-                <option key={product.id} value={product.id}>
-                  {product.name} — ${product.price.toFixed(2)} ({product.stockLevel} available)
+                <option key={product.id} value={product.id} disabled={isProductOutOfStock(product)}>
+                  {isProductOutOfStock(product)
+                    ? `${product.name} — Out of stock`
+                    : `${product.name} — $${product.price.toFixed(2)} (${product.stockLevel} available)`}
                 </option>
               ))}
             </select>
@@ -138,7 +141,7 @@ export function AssistantDrawer({ open, onClose }: AssistantDrawerProps) {
         </section>
       )}
       {error && <p className="inline-error" role="alert">{error}</p>}
-      {order && <OrderConfirmationCard order={order} />}
+      {order && <OrderConfirmationCard order={order} onDismiss={() => setOrder(null)} />}
       <form className="assistant-compose" onSubmit={submitMessage}>
         <label className="sr-only" htmlFor="assistant-message">Message the store assistant</label>
         <input id="assistant-message" name="message" placeholder="Ask the assistant…" maxLength={1000} />

@@ -34,8 +34,9 @@ class SemanticSearchServiceTest {
                 new SearchScoringPolicy(),
                 new StorefrontMapper());
 
-        assertEquals("PRD-001",
-                service.search("wireless listening for commuting", 3).results().get(0).product().id());
+        var commuteResults = service.search("wireless listening for commuting", 3);
+        assertEquals(SearchMode.SEMANTIC, commuteResults.searchMode());
+        assertEquals("PRD-001", commuteResults.results().get(0).product().id());
         var runningGiftResults = service.search("gift for someone who runs", 3);
         assertTrue(Set.of("PRD-004", "PRD-008").contains(runningGiftResults.results().get(0).product().id()));
         assertEquals("PRD-005",

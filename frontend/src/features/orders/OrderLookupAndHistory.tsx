@@ -1,29 +1,59 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { Order } from '../../shared/types/storefront';
 import { formatCurrency } from '../../shared/utils/formatters';
+import { ErrorBanner } from '../../shared/components/ErrorBanner';
 
 type OrderLookupAndHistoryProps = {
   onLookup: (orderId: string) => void | Promise<void>;
   onHistory: (email: string) => void | Promise<void>;
+  onClear: () => void;
   orders: Order[];
+  error?: string;
 };
 
-export function OrderLookupAndHistory({ onLookup, onHistory, orders }: OrderLookupAndHistoryProps) {
+export function OrderLookupAndHistory({ onLookup, onHistory, onClear, orders, error }: OrderLookupAndHistoryProps) {
   const [orderId, setOrderId] = useState('');
   const [email, setEmail] = useState('');
+  const [hasSearched, setHasSearched] = useState(false);
+  const requestSequence = useRef(0);
 
-  function lookup(event: FormEvent<HTMLFormElement>) {
+  async function lookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (orderId.trim()) void onLookup(orderId.trim());
+    const value = orderId.trim();
+    if (!value) return;
+    const requestId = ++requestSequence.current;
+    try {
+      await onLookup(value);
+    } finally {
+      if (requestSequence.current === requestId) setHasSearched(true);
+    }
   }
-  function history(event: FormEvent<HTMLFormElement>) {
+  async function history(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (email.trim()) void onHistory(email.trim());
+    const value = email.trim();
+    if (!value) return;
+    const requestId = ++requestSequence.current;
+    try {
+      await onHistory(value);
+    } finally {
+      if (requestSequence.current === requestId) setHasSearched(true);
+    }
+  }
+
+  function clear() {
+    requestSequence.current += 1;
+    setOrderId('');
+    setEmail('');
+    setHasSearched(false);
+    onClear();
   }
 
   return (
     <section className="order-lookup" aria-label="Order lookup and history">
-      <h2>Order lookup &amp; history</h2>
+      <div className="lookup-heading">
+        <h2>Order lookup &amp; history</h2>
+        <button type="button" className="clear-button" onClick={clear}>Clear</button>
+      </div>
       <form onSubmit={lookup}>
         <label htmlFor="order-id">Find an order by ID or order number</label>
         <div className="lookup-row">
@@ -38,6 +68,10 @@ export function OrderLookupAndHistory({ onLookup, onHistory, orders }: OrderLook
           <button type="submit">Find history</button>
         </div>
       </form>
+      {error && <ErrorBanner message={error} />}
+      {hasSearched && !error && orders.length === 0 && (
+        <p className="empty-orders" role="status">No matching orders found.</p>
+      )}
       {orders.length > 0 && (
         <ul className="history-list">
           {orders.map((order) => (

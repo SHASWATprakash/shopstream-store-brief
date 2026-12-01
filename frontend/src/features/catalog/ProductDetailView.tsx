@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { storefrontApi } from '../../shared/api/storefrontApi';
 import type { Product, RelatedItemType, RelatedProduct } from '../../shared/types/storefront';
 import { formatCurrency } from '../../shared/utils/formatters';
+import { isProductOutOfStock } from '../../shared/utils/productUtils';
 import { RelatedItemsStrip } from './RelatedItemsStrip';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
@@ -21,6 +22,7 @@ export function ProductDetailView({
   const [type, setType] = useState<RelatedItemType>('SIMILAR');
   const [related, setRelated] = useState<RelatedProduct[]>([]);
   const [relatedError, setRelatedError] = useState<string>();
+  const outOfStock = isProductOutOfStock(product);
 
   useEffect(() => {
     let active = true;
@@ -55,10 +57,10 @@ export function ProductDetailView({
       <button
         type="button"
         className="primary-button"
-        disabled={product.stockLevel <= 0 || product.status === 'OUT_OF_STOCK'}
+        disabled={outOfStock}
         onClick={() => onAddToCart(product)}
       >
-        Add to bag
+        {outOfStock ? 'Out of stock' : 'Add to bag'}
       </button>
       <div className="related-tabs" role="tablist" aria-label="Related product type">
         {(['SIMILAR', 'COMPLEMENT'] as const).map((itemType) => (
